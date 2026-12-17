@@ -1,0 +1,2243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>简历工作台</title>
+<style>
+  :root {
+    --ink: #18324d;
+    --muted: #51667b;
+    --soft: #eef6ff;
+    --line: #dae7f1;
+    --canvas: #f3f8fc;
+    --accent: #0866bd;
+    --accent-dark: #0755a1;
+    --green: #188062;
+    --red: #ae4254;
+    --radius: 20px;
+    --panel-shadow: 0 4px 18px #1c568609;
+    --topbar-height: 64px;
+    --rail-height: 0px;
+    --panel-top: calc(var(--topbar-height) + 16px);
+    --editor-offset: var(--panel-top);
+    --paper-width: 210mm;
+    --paper-height: 297mm;
+    --paper-x: 8.5mm;
+    --paper-y: 8.5mm;
+    --cv-ink: #333;
+    --cv-accent: #222;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--canvas);
+    scroll-padding-top: var(--editor-offset);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-size: .9375rem;
+    background: radial-gradient(1100px 580px at 100% 0, #e2f3ff 0, transparent 74%),
+      radial-gradient(900px 620px at 0 100%, #e9f7ee 0, transparent 80%), var(--canvas);
+    background-attachment: fixed;
+  }
+  button, input, textarea, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  button:disabled { opacity: .43; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .topbar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 12px clamp(16px, 2.25vw, 38px);
+    background: #fffffff2; border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(12px);
+  }
+  .brand, .top-actions, .rail-button, .panel-heading, .item-heading, .preview-bar {
+    display: flex; align-items: center;
+  }
+  .brand { gap: 11px; min-width: max-content; }
+  .brand-mark {
+    position: relative; display: grid; place-items: center; width: 36px; height: 36px;
+    border-radius: 12px; background: linear-gradient(145deg, #2388d9, #0759aa); color: #fff;
+  }
+  .brand-mark::before {
+    content: ""; width: 14px; height: 18px; border: 1.5px solid currentColor;
+    border-radius: 3px; background: linear-gradient(currentColor 0 0) 3px 5px / 6px 1.5px,
+      linear-gradient(currentColor 0 0) 3px 9px / 6px 1.5px; background-repeat: no-repeat;
+  }
+  .brand-mark::after {
+    content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px;
+    border: 1px solid #fff; border-radius: 50%; background: #df6372;
+  }
+  .brand-name { margin: 0; font-size: 1.07rem; font-weight: 750; }
+  .top-actions { justify-content: flex-end; gap: 10px; flex-wrap: wrap; min-width: 0; margin-left: auto; }
+  .export-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+  .export-filename {
+    display: flex; align-items: center; gap: 3px; width: clamp(158px, 20vw, 285px); min-width: 0;
+    padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: #f7fbff;
+  }
+  .export-filename input {
+    flex: 1; min-width: 0; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent;
+    color: var(--ink); font-size: .8rem; text-overflow: ellipsis;
+  }
+  .export-filename input[data-incomplete] { color: var(--muted); }
+  .export-filename .button { flex: none; }
+  .status { font-size: .78rem; color: var(--muted); margin-right: 4px; }
+  .status.error { color: var(--red); }
+  .button, summary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 8px 13px; min-height: 37px; border: 1px solid var(--line);
+    border-radius: 11px; color: var(--ink); background: #fff; line-height: 1.25;
+    font-size: .85rem; font-weight: 650; text-decoration: none; white-space: nowrap;
+    transition: background-color .14s ease, border-color .14s ease, box-shadow .14s ease, transform .14s ease;
+  }
+  .button:hover:not(:disabled), summary:hover { background: var(--soft); border-color: #bed5eb; }
+  .button:active:not(:disabled) { transform: translateY(1px); }
+  .button.primary {
+    color: #fff; background: var(--accent); border-color: var(--accent); box-shadow: 0 2px 5px #0866bd29;
+  }
+  .button.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .button.subtle { border-color: transparent; background: transparent; color: var(--muted); }
+  .button.danger { color: var(--red); }
+  .button.small { min-height: 30px; font-size: .83rem; padding: 5px 7px; }
+  .file-menu { position: relative; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    content: ""; transform: translateY(-2px) rotate(45deg);
+  }
+  .menu-items {
+    position: absolute; right: 0; top: calc(100% + 7px); z-index: 6;
+    display: grid; gap: 1px; min-width: 150px; padding: 5px; background: #fff;
+    border: 1px solid var(--line); border-radius: 15px; box-shadow: 0 12px 28px #18324d24;
+  }
+  .menu-items .button { justify-content: flex-start; }
+  .workspace {
+    display: grid; grid-template-columns: clamp(162px, 12.5vw, 236px) minmax(338px, 1fr) minmax(366px, 1.08fr);
+    align-items: start; width: 100%; padding: 22px clamp(14px, 2.1vw, 34px) 38px;
+    gap: clamp(14px, 1.55vw, 28px);
+  }
+  .rail { position: sticky; top: var(--panel-top); z-index: 3; min-width: 0; }
+  .rail-heading { margin: 5px 0 13px 12px; font-size: .79rem; color: var(--muted); font-weight: 700; }
+  .rail-menu {
+    display: grid; gap: 4px; padding: 4px;
+    margin: -4px; overflow: auto; max-height: calc(100dvh - var(--panel-top) - 85px);
+  }
+  .rail-actions {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .dialog { width: min(490px, calc(100% - 28px)); padding: 21px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+  .dialog::backdrop { background: #142e5063; }
+  .dialog[open], .file-menu[open] .menu-items { animation: reveal-dialog .17s ease-out; }
+  @keyframes reveal-dialog {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .dialog h2 { margin: 0 0 17px; font-size: 1.15rem; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px; }
+  .rail-button {
+    text-align: left; justify-content: space-between; gap: 10px;
+    border: 1px solid transparent; border-radius: 13px; width: 100%; padding: 11px 12px;
+    background: transparent; font-size: .86rem; color: var(--muted); white-space: nowrap;
+    transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+  }
+  .rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rail-button:hover { background: var(--soft); color: var(--ink); }
+  .rail-button[aria-current="true"] {
+    background: #e2f1ff; color: #095b9e; font-weight: 720; border-color: #c9e3fa;
+  }
+  .rail-indicator { flex: none; width: 7px; height: 7px; border: 1px solid #95adbf; border-radius: 50%; }
+  .rail-indicator.filled { border-color: var(--green); background: var(--green); }
+  .editor { display: grid; gap: 20px; min-width: 0; }
+  .editor-section, .preview {
+    min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--panel-shadow);
+  }
+  .editor-section { transition: border-color .18s ease; }
+  .editor-section.is-current { border-color: #bedbf5; }
+  .panel-heading {
+    min-height: 60px; justify-content: space-between; gap: 12px; padding: 15px clamp(16px, 1.65vw, 26px);
+    border-bottom: 1px solid var(--line);
+  }
+  .panel-heading h2, .preview-bar h2 { margin: 0; font-size: 1rem; font-weight: 750; overflow-wrap: anywhere; }
+  .preview-options { display: flex; align-items: center; gap: 9px; }
+  .editor-content { padding: 22px clamp(16px, 1.65vw, 26px) 25px; }
+  .item-list { display: grid; gap: 17px; margin: 0; }
+  .editor-card { min-width: 0; border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: #f8fbfe; }
+  .item-heading { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 6px; margin-bottom: 15px; }
+  .item-title { max-width: 100%; overflow-wrap: anywhere; margin: 4px 0 0; font-size: .91rem; }
+  .item-actions { display: flex; flex-wrap: wrap; gap: 2px; }
+  .item-list + .add-button { margin-top: 13px; }
+  .dialog-grid { display: grid; gap: 13px; }
+  .pdf-dialog { width: min(660px, calc(100% - 28px)); max-height: calc(100dvh - 30px); }
+  .pdf-dialog .dialog-actions { flex-wrap: wrap; }
+  .pdf-status { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.5; }
+  .pdf-status.error { color: var(--red); }
+  .pdf-review { display: grid; gap: 10px; }
+  .pdf-review details { min-width: 0; }
+  .pdf-review summary { background: var(--canvas); }
+  .pdf-review pre {
+    margin: 6px 0 0; max-height: 230px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .85rem; line-height: 1.55;
+  }
+  .pdf-avatar { display: flex; align-items: center; gap: 10px; font-size: .875rem; }
+  .pdf-avatar img { width: 39px; height: 39px; object-fit: cover; border-radius: 4px; }
+  .pdf-avatar input { accent-color: var(--accent); }
+  .theme-dialog { width: min(980px, calc(100% - 30px)); max-height: calc(100dvh - 26px); }
+  .theme-layout { display: grid; grid-template-columns: minmax(172px, .63fr) minmax(0, 1.37fr); gap: 16px; }
+  .theme-choices { display: grid; align-content: start; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .theme-choice {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center;
+    padding: 10px 11px; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); cursor: pointer;
+    background: #fff; transition: background-color .14s ease, border-color .14s ease;
+  }
+  .theme-choice:hover { background: var(--soft); }
+  .theme-choice:has(input:checked) { background: #eef7ff; border-color: #8dbce6; }
+  .theme-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .theme-choice input { position: absolute; inset-inline-start: 10px; opacity: 0; width: 17px; }
+  .theme-swatch { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #25436126; }
+  .theme-choice strong { font-size: .9rem; line-height: 1.4; }
+  .theme-choice small { grid-column: 2; color: var(--muted); font-size: .77rem; line-height: 1.5; }
+  .theme-preview-box { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 15px; }
+  .theme-preview-label {
+    display: block; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: .77rem; color: var(--muted);
+  }
+  .theme-preview-stage { padding: 12px; max-height: min(56dvh, 520px); overflow: auto; background: #e9f2fa; }
+  .theme-sheet { zoom: .58; }
+  @media (max-width: 590px) {
+    .theme-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .theme-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .theme-choice { padding: 7px 8px; gap: 3px 6px; }
+    .theme-dialog { padding: 16px; }
+    .theme-preview-stage { max-height: min(34dvh, 270px); }
+  }
+  .layout-list { display: grid; gap: 6px; max-height: 55vh; overflow: auto; }
+  .layout-row {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: .875rem;
+  }
+  .layout-row label { display: flex; gap: 8px; align-items: center; font-weight: 650; }
+  .layout-row input { accent-color: var(--accent); }
+  .layout-row .item-actions { margin-left: auto; }
+  .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 17px 14px; }
+  .field { display: grid; gap: 7px; align-content: start; min-width: 0; }
+  .field.wide { grid-column: 1 / -1; }
+  .field label { font-size: .85rem; font-weight: 650; }
+  .field input, .field textarea, .field select {
+    width: 100%; min-width: 0; min-height: 42px; padding: 8px 11px; color: var(--ink);
+    border: 1px solid #d7e4ee; border-radius: 11px; background: #fff;
+    transition: border-color .14s ease, box-shadow .14s ease;
+  }
+  .field input:focus:not([type="checkbox"]), .field select:focus {
+    border-color: #6ea9da; box-shadow: 0 0 0 3px #1680d018; outline: none;
+  }
+  .date-input { display: flex; gap: 5px; align-items: stretch; min-width: 0; }
+  .date-input input { flex: 1; width: 0; font-variant-numeric: tabular-nums; }
+  .date-input .date-trigger { flex: 0 0 42px; padding: 0; color: var(--accent); }
+  .date-trigger::before {
+    content: ""; width: 17px; height: 16px; border: 1.6px solid currentColor; border-radius: 4px;
+    background: linear-gradient(currentColor 0 0) left 4px / 100% 1.6px no-repeat;
+  }
+  .date-input input[aria-invalid="true"] { border-color: var(--red); }
+  .date-error { margin: 0; color: var(--red); font-size: .77rem; line-height: 1.5; }
+  .date-picker { width: min(438px, calc(100% - 24px)); max-height: calc(100dvh - 22px); }
+  .date-picker-title { margin-bottom: 15px; }
+  .date-picker-toolbar {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 7px; align-items: center; text-align: center; margin-bottom: 11px;
+  }
+  .date-picker-nav, .date-picker-switch { min-width: 0; min-height: 41px; padding-inline: 4px; }
+  .date-picker-switch:disabled { opacity: 1; }
+  .date-picker-weekdays, .date-picker-grid { display: grid; gap: 5px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .date-picker-weekdays { margin-bottom: 5px; color: var(--muted); text-align: center; font-size: .8rem; }
+  .date-picker-grid[data-view="month"], .date-picker-grid[data-view="year"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .date-picker-cell { min-width: 0; min-height: 42px; padding-inline: 0; font-variant-numeric: tabular-nums; }
+  .date-picker-cell[data-today] { border-color: #89c3b1; color: #126448; }
+  .date-picker-cell[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .date-picker-cell[aria-pressed="true"]:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .date-picker-footer { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+  .date-picker-footer .button:last-child { margin-left: auto; }
+  .field ::placeholder { color: #61778b; }
+  .field-counter { color: var(--muted); margin-left: auto; white-space: nowrap; font-size: .73rem; font-variant-numeric: tabular-nums; }
+  .field :disabled { background: #eff4f8; }
+  .text-editor {
+    display: grid; min-width: 0; border: 1px solid #d7e4ee; border-radius: 13px; background: #fff;
+    transition: border-color .14s ease, box-shadow .14s ease;
+  }
+  .text-editor:focus-within { border-color: #6ea9da; box-shadow: 0 0 0 3px #1680d018; }
+  .text-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 4px 9px;
+    min-height: 36px; border-bottom: 1px solid #eaf0f5; border-radius: 12px 12px 0 0; background: #f7fbff;
+  }
+  .text-toolbar .format-button { color: #45627f; font-weight: 600; font-size: .77rem; gap: 5px; min-height: 27px; }
+  .format-button::before { content: attr(data-glyph); width: 1em; font-weight: 750; text-align: center; }
+  .text-toolbar .format-button[aria-pressed="true"] { color: #095b9e; background: #e0f0ff; }
+  .field .text-editor textarea {
+    min-height: 82px; max-height: min(530px, 70dvh); padding: 10px 11px 12px; line-height: 1.65;
+    resize: vertical; border: 0; border-radius: 0 0 12px 12px; outline: none; background: transparent;
+  }
+  @supports (field-sizing: content) {
+    .field .text-editor textarea { field-sizing: content; resize: none; }
+  }
+  .field select {
+    appearance: none; padding-right: 26px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 13px) 54%, calc(100% - 9px) 54%;
+    background-size: 4px 4px; background-repeat: no-repeat;
+  }
+  .field.check { grid-column: 1 / -1; }
+  .field.check label { display: flex; align-items: center; gap: 8px; width: fit-content; font-weight: 500; }
+  .field input[type="checkbox"] { width: 16px; min-height: 0; height: 16px; margin: 0; accent-color: var(--accent); }
+  .photo-edit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .photo-edit img { width: 38px; height: 48px; object-fit: cover; border-radius: 4px; }
+  .empty-list { color: var(--muted); margin: 0 0 10px; font-size: .875rem; }
+  .preview { position: sticky; top: var(--editor-offset); overflow: hidden; }
+  .preview-bar {
+    justify-content: space-between; min-height: 60px; padding: 14px 21px;
+    border-bottom: 1px solid var(--line); gap: 10px;
+  }
+  .paper-label { color: var(--muted); font-size: .78rem; }
+  .preview-stage {
+    background: #e9f2fa; padding: clamp(12px, 1.5vw, 23px); overflow: auto;
+    max-height: calc(100dvh - var(--editor-offset) - 72px); min-height: 150px;
+  }
+  .screen-sheet {
+    margin-inline: auto; box-shadow: 0 8px 21px #21455c21; background: #fff;
+    width: var(--paper-width); min-height: var(--paper-height); padding: var(--paper-y) var(--paper-x);
+  }
+  .print-gutter { display: none; }
+  .empty-preview { color: var(--muted); text-align: center; padding-top: 110px; font-size: 18px; }
+  .mobile-view { display: none; }
+  .notice {
+    position: fixed; bottom: 20px; right: 20px; z-index: 10; padding: 12px 15px; max-width: min(470px, calc(100% - 40px));
+    border-radius: 12px; background: #173b59; color: #fff; font-size: .875rem; box-shadow: 0 8px 23px #1234;
+  }
+  .resume {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    color: var(--cv-ink); font-size: 9.75pt; line-height: 18pt; overflow-wrap: anywhere;
+  }
+  .resume-header {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 5mm; align-items: start;
+    margin-bottom: 7.7mm; break-inside: avoid;
+  }
+  .resume-identity { text-align: center; padding-top: 1.1mm; }
+  .resume-name { margin: 0 0 1.9mm; font-size: 22.5pt; line-height: 1.22; font-weight: 750; color: #111; }
+  .identity-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 4mm; margin: 0; }
+  .cv-photo { width: 25.7mm; height: 25.7mm; object-fit: cover; }
+  .cv-section + .cv-section { margin-top: 5.5mm; }
+  .cv-section-title {
+    color: var(--cv-accent); font-weight: 750; font-size: 15pt;
+    margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: .75pt solid #ccc;
+    break-after: avoid; page-break-after: avoid;
+  }
+  .cv-entry + .cv-entry { margin-top: 3mm; }
+  .cv-entry-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+    gap: 0 3mm; margin: 0 0 .5mm; break-after: avoid; page-break-after: avoid;
+  }
+  .entry-identity { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 5mm; min-width: 0; }
+  .entry-identity strong { font-size: 12pt; color: #202020; }
+  .cv-entry-head .period { color: #666; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cv-body { margin: 0; white-space: pre-wrap; orphans: 2; widows: 2; }
+  .cv-body + .cv-body { margin-top: .7mm; }
+  .cv-list { margin: 0; padding-inline-start: 5.6mm; orphans: 2; widows: 2; }
+  .cv-list li { padding-inline-start: .6mm; white-space: pre-wrap; }
+  .cv-list li::marker { color: var(--cv-marker, currentColor); }
+  .cv-body-label { display: block; font-weight: 700; break-after: avoid; page-break-after: avoid; }
+  .cv-image { display: block; max-width: 65mm; max-height: 38mm; object-fit: contain; margin-block: 1mm; break-inside: avoid; }
+  @media (max-width: 1190px) {
+    .workspace { grid-template-columns: 136px minmax(282px, 1fr) minmax(320px, 1.03fr); gap: 14px; }
+  }
+  @media (max-width: 910px) {
+    :root { --editor-offset: calc(var(--topbar-height) + var(--rail-height) + 14px); }
+    .workspace { grid-template-columns: minmax(270px, 1fr) minmax(302px, 1fr); padding-top: 13px; }
+    .rail {
+      grid-column: 1 / -1; top: var(--topbar-height);
+      background: var(--canvas); padding-block: 5px 8px;
+    }
+    .rail-heading { display: none; }
+    .rail-menu { display: flex; max-height: none; }
+    .rail-button { width: auto; flex: 0 0 auto; max-width: 14rem; }
+    .rail-actions { margin-top: 4px; padding-top: 0; border-top: 0; }
+  }
+  @media (max-width: 660px) {
+    .topbar {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      padding: 9px 13px; gap: 7px 9px;
+    }
+    .brand { gap: 7px; }
+    .brand-mark { width: 28px; height: 28px; }
+    .brand-name { font-size: 1rem; }
+    .top-actions { gap: 5px; }
+    .top-actions .status { display: none; }
+    .top-actions .button, .top-actions summary, .export-actions .button { padding-inline: 8px; font-size: .8rem; }
+    .export-actions { grid-column: 1 / -1; }
+    .export-filename { flex: 1; width: auto; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 8px 12px 20px; }
+    .mobile-view { display: inline-flex; justify-self: start; }
+    .preview { position: static; display: none; }
+    .workspace.show-preview .preview { display: block; }
+    .workspace.show-preview .editor, .workspace.show-preview .rail { display: none; }
+    .preview-stage { max-height: none; min-height: 0; padding: 12px; }
+    .editor { gap: 14px; }
+    .field input, .field textarea, .field select { font-size: 1rem; }
+  }
+  @media (max-width: 365px) {
+    .field-grid { grid-template-columns: minmax(0, 1fr); }
+    .brand-mark { display: none; }
+    .top-actions { gap: 3px; }
+    .top-actions .button, .top-actions summary { padding-inline: 5px; }
+    .date-picker { padding: 14px; }
+    .date-picker-weekdays, .date-picker-grid { gap: 3px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+  }
+  @page { size: A4; margin: 0 8.5mm; }
+  @media print {
+    :root, body { margin: 0; background: #fff; }
+    .topbar, .rail, .editor, .preview-bar, .mobile-view, .notice, .empty-preview, .dialog { display: none !important; }
+    .workspace, .preview, .preview-stage, .screen-sheet {
+      display: block !important; position: static; margin: 0; padding: 0; width: auto; min-width: 0;
+      max-width: none; height: auto; min-height: 0; max-height: none; overflow: visible;
+      border: 0; border-radius: 0; box-shadow: none; background: transparent; zoom: 1 !important;
+    }
+    /* Repeated table spacers give every page a margin without browser-generated headers and footers. */
+    .screen-sheet { display: table !important; width: 100%; border-spacing: 0; }
+    .print-gutter { display: table-header-group; break-inside: avoid; }
+    .print-gutter.bottom { display: table-footer-group; }
+    .print-gutter > div { display: table-cell; height: 8.5mm; }
+    .print-content { display: table-row-group; }
+    .print-content > article { display: table-cell; }
+    .resume { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1 class="brand-name">简历工作台</h1></div>
+  <div class="top-actions">
+    <span class="status" id="draft-status" role="status"></span>
+    <button type="button" class="button mobile-view" id="mobile-view" aria-pressed="false">预览</button>
+    <details class="file-menu" id="file-menu">
+      <summary>草稿</summary>
+      <div class="menu-items">
+        <button type="button" class="button subtle" id="pdf-import-open">导入 PDF</button>
+        <button type="button" class="button subtle" id="settings-open">简历设置</button>
+        <button type="button" class="button subtle" id="backup-save">备份草稿</button>
+        <button type="button" class="button subtle" id="backup-open">恢复草稿</button>
+        <button type="button" class="button subtle" id="sample-open">载入示例</button>
+        <button type="button" class="button subtle danger" id="draft-clear">清空内容</button>
+      </div>
+    </details>
+    <button type="button" class="button" id="theme-open">主题</button>
+  </div>
+  <div class="export-actions">
+    <div class="export-filename">
+      <input id="pdf-filename" type="text" aria-label="PDF 文件名" readonly>
+      <button type="button" class="button small subtle" id="copy-filename" aria-label="复制文件名" disabled>复制</button>
+    </div>
+    <button type="button" class="button primary" id="print-resume" disabled>导出 PDF</button>
+  </div>
+</header>
+<main class="workspace" id="workspace">
+  <nav class="rail" aria-label="简历栏目">
+    <p class="rail-heading">简历栏目</p>
+    <div class="rail-menu" id="section-nav"></div>
+    <div class="rail-actions">
+      <button type="button" class="button small subtle" id="module-open">添加栏目</button>
+      <button type="button" class="button small subtle" id="layout-open">编排 PDF</button>
+    </div>
+  </nav>
+  <div class="editor" id="editor-content"></div>
+  <section class="preview" aria-labelledby="preview-title">
+    <div class="preview-bar">
+      <h2 id="preview-title">简历预览</h2>
+      <div class="preview-options">
+        <span class="paper-label">A4 · 导出时分页</span>
+        <button type="button" class="button small subtle" id="preview-scale" aria-pressed="false">原始大小</button>
+      </div>
+    </div>
+    <div class="preview-stage" id="preview-stage">
+      <div class="screen-sheet" id="screen-sheet">
+        <div class="empty-preview" id="empty-preview">填写内容后，简历会在这里生成</div>
+        <div class="print-gutter" aria-hidden="true"><div></div></div>
+        <div class="print-content"><article class="resume" id="resume" aria-label="简历"></article></div>
+        <div class="print-gutter bottom" aria-hidden="true"><div></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<input type="file" id="backup-file" accept=".json,application/json" hidden>
+<input type="file" id="photo-file" accept="image/png,image/jpeg,image/webp" hidden>
+<div class="notice" role="status" id="notice" hidden></div>
+<dialog class="dialog theme-dialog" id="theme-dialog" aria-labelledby="theme-title">
+  <h2 id="theme-title">简历主题</h2>
+  <div class="theme-layout">
+    <fieldset class="theme-choices" id="theme-choices" aria-label="可用主题"></fieldset>
+    <div class="theme-preview-box">
+      <span class="theme-preview-label" id="theme-preview-label"></span>
+      <div class="theme-preview-stage" id="theme-preview-stage">
+        <div class="screen-sheet theme-sheet" id="theme-sheet">
+          <article class="resume" id="theme-document" aria-label="主题预览"></article>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="button" data-close>取消</button>
+    <button type="button" class="button primary" id="theme-apply">应用主题</button>
+  </div>
+</dialog>
+<dialog class="dialog pdf-dialog" id="pdf-dialog" aria-labelledby="pdf-dialog-title">
+  <h2 id="pdf-dialog-title">导入 PDF</h2>
+  <div class="dialog-grid">
+    <div class="field">
+      <label for="pdf-file">选择简历 PDF</label>
+      <input type="file" id="pdf-file" accept=".pdf,application/pdf">
+    </div>
+    <p class="pdf-status" id="pdf-status" role="status">读取后可以先核对内容，再填入工作台或下载 JSON。</p>
+    <div class="pdf-review" id="pdf-review" hidden>
+      <label class="pdf-avatar" id="pdf-avatar" hidden>
+        <input type="checkbox" id="pdf-photo-include" checked>
+        <img id="pdf-photo-preview" alt="">
+        保留识别到的头像
+      </label>
+      <details id="pdf-recognized">
+        <summary>查看识别内容</summary>
+        <pre id="pdf-recognized-text"></pre>
+      </details>
+      <details id="pdf-unmatched" hidden>
+        <summary>查看待整理原文</summary>
+        <pre id="pdf-unmatched-text"></pre>
+      </details>
+      <label class="pdf-avatar">
+        <input type="checkbox" id="pdf-personal-only">
+        仅补齐空白的个人资料
+      </label>
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="button" data-close>取消</button>
+    <button type="button" class="button" id="pdf-save-json" disabled>下载 JSON</button>
+    <button type="button" class="button primary" id="pdf-apply" disabled>填入工作台</button>
+  </div>
+</dialog>
+<dialog class="dialog" id="settings-dialog">
+  <form id="settings-form" class="dialog-grid">
+    <h2>简历设置</h2>
+    <div class="field">
+      <label for="file-name">简历文件名</label>
+      <input id="file-name" type="text" maxlength="30" placeholder="默认使用姓名">
+    </div>
+    <div class="field">
+      <label for="resume-language">简历语言</label>
+      <select id="resume-language"><option value="zh">简体中文</option><option value="en">English</option></select>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="button" data-close>取消</button>
+      <button type="submit" class="button primary">保存</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dialog" id="module-dialog">
+  <form id="module-form" class="dialog-grid">
+    <h2>添加栏目</h2>
+    <div class="field">
+      <label for="module-kind">栏目类型</label>
+      <select id="module-kind"></select>
+    </div>
+    <div class="field" id="custom-label" hidden>
+      <label for="module-name">栏目名称</label>
+      <input id="module-name" type="text" maxlength="30" placeholder="例如 培训经历">
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="button" data-close>取消</button>
+      <button type="submit" class="button primary">添加</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dialog" id="layout-dialog">
+  <h2>编排 PDF</h2>
+  <div class="layout-list" id="layout-list" aria-label="勾选要导出的栏目"></div>
+  <div class="dialog-actions">
+    <button type="button" class="button primary" data-close>完成</button>
+  </div>
+</dialog>
+<script src="简历列表编辑.js"></script>
+<script src="简历主题.js"></script>
+<script src="简历日期选择.js"></script>
+<script>
+"use strict";
+
+const personalFields = [
+  { key: "name", label: "姓名", max: 30 },
+  { key: "birthday", label: "生日", type: "date" },
+  { key: "targetRole", label: "期望职位", hint: "例如 产品技术支持工程师" },
+  { key: "targetCity", label: "期望城市", hint: "例如 杭州" },
+  { key: "email", label: "邮箱", type: "email", max: 30 },
+  { key: "phone", label: "电话", type: "tel", max: 11 },
+  { key: "workStart", label: "参加工作时间", type: "month" },
+  { key: "experience", label: "工作年限（可选）", max: 32, hint: "没有参加工作年月时使用" },
+  { key: "gender", label: "性别", options: ["男", "女"] },
+  { key: "wechat", label: "微信号", max: 20 },
+  { key: "hometown", label: "籍贯" },
+  { key: "salaryMin", label: "薪资要求下限（K）", type: "salary" },
+  { key: "salaryMax", label: "薪资要求上限（K）", type: "salary" },
+  { key: "politics", label: "政治面貌", options: ["群众", "共青团员", "中共党员", "中共预备党员", "民主党派", "无党派人士", "其他"] },
+  { key: "photo", label: "头像", type: "image" }
+];
+const longField = (key, label, max, hint) => ({ key, label, max, hint, type: "textarea" });
+const dateFields = (type) => [
+  { key: "start", label: type === "year" ? "开始年份" : "开始年月", type },
+  { key: "end", label: type === "year" ? "结束年份" : "结束年月", type },
+  { key: "ongoing", label: "至今", type: "checkbox" }
+];
+const workFields = [
+  { key: "title", label: "公司", wide: true },
+  ...dateFields("month"),
+  { key: "role", label: "职位类型", wide: true },
+  longField("description", "工作内容", 3000, "填写负责的产品、客户问题及处理过程，可分段输入。"),
+  longField("result", "工作成绩", 1000, "填写成果或你能确认的指标。")
+];
+const projectFields = [
+  { key: "title", label: "项目名称" },
+  { key: "role", label: "项目角色", max: 32 },
+  ...dateFields("month"),
+  longField("description", "项目描述", 3000, "填写项目背景、职责或处理过程，可分段输入。"),
+  longField("result", "项目业绩", 1000)
+];
+const educationFields = [
+  { key: "title", label: "学校" },
+  { key: "role", label: "学历", options: ["高中", "中专", "大专", "本科", "硕士", "博士", "其他"] },
+  ...dateFields("year"),
+  { key: "major", label: "专业", wide: true },
+  longField("description", "在校经历", 3000)
+];
+const coreSections = {
+  personal: { label: "个人信息", en: "Personal information", fields: personalFields },
+  strengths: { label: "个人优势", en: "Profile", fields: [longField("description", "个人优势", 1000, "概括岗位相关的技能、经验和优势。")] },
+  work: { label: "工作经历", en: "Work experience", item: "工作经历", fields: workFields, description: ["内容", "Responsibilities"], result: ["工作成绩", "Achievements"] },
+  projects: { label: "项目经历", en: "Projects", item: "项目经历", fields: projectFields, description: ["内容", "Description"], result: ["业绩", "Results"] },
+  education: { label: "教育经历", en: "Education", item: "教育经历", fields: educationFields, description: ["在校经历", "Activities"] },
+  skills: { label: "专业技能", en: "Technical skills", fields: [longField("description", "专业技能", 1000, "可按产品、工具或技术方向分段。")] }
+};
+const optionalSections = {
+  interests: { label: "兴趣爱好", en: "Interests", fields: [longField("description", "兴趣爱好", 1000)] },
+  images: { label: "图片作品", en: "Image portfolio", item: "图片作品", fields: [{ key: "title", label: "作品名称", wide: true }, { key: "image", label: "作品图片", type: "image" }, longField("description", "作品说明", 1000)] },
+  internships: { label: "实习经历", en: "Internships", item: "实习经历", fields: workFields, description: ["内容", "Responsibilities"], result: ["成绩", "Achievements"] },
+  volunteer: { label: "志愿服务经历", en: "Volunteering", item: "志愿经历", fields: [{ key: "title", label: "活动或组织" }, { key: "role", label: "角色" }, ...dateFields("month"), longField("description", "活动内容", 3000)] },
+  links: { label: "社交主页", en: "Online profiles", item: "社交主页", fields: [{ key: "title", label: "平台名称" }, { key: "url", label: "主页链接", type: "url" }] },
+  clubs: { label: "社团经历", en: "Clubs", item: "社团经历", fields: [{ key: "title", label: "社团名称" }, { key: "role", label: "职位" }, ...dateFields("month"), longField("description", "活动内容", 3000)] },
+  awards: { label: "荣誉奖项", en: "Awards", item: "奖项", fields: [{ key: "title", label: "奖项名称" }, { key: "issuer", label: "颁发机构" }, { key: "start", label: "获得年月", type: "month" }, longField("description", "奖项说明", 1000)] },
+  videos: { label: "视频作品", en: "Video portfolio", item: "视频作品", fields: [{ key: "title", label: "作品名称" }, { key: "url", label: "视频链接", type: "url" }, longField("description", "作品说明", 1000)] },
+  certificates: { label: "资格证书", en: "Certificates", item: "证书", fields: [{ key: "title", label: "证书名称" }, { key: "issuer", label: "颁发机构" }, { key: "start", label: "获得年月", type: "month" }, longField("description", "证书说明", 1000)] },
+  custom: { label: "自定义模块", en: "Custom section", fields: [longField("description", "栏目内容", 3000)] }
+};
+const coreKeys = Object.keys(coreSections);
+const storageKey = "resume-workbench-v1";
+const themeStorageKey = "resume-workbench-theme-v1";
+const draftFormat = "resume-workbench";
+const inputFilename = "简历填入接口.js";
+const imagePattern = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const get = (id) => document.getElementById(id);
+const workspace = get("workspace");
+const topbar = document.querySelector(".topbar");
+const rail = document.querySelector(".rail");
+const nav = get("section-nav");
+const editor = get("editor-content");
+const resume = get("resume");
+const stage = get("preview-stage");
+const sheet = get("screen-sheet");
+const themeDialog = get("theme-dialog");
+const themeChoices = get("theme-choices");
+const themeStage = get("theme-preview-stage");
+const themeSheet = get("theme-sheet");
+const themeDocument = get("theme-document");
+const themeApply = get("theme-apply");
+const themePack = globalThis.resumeThemes;
+const listEditing = globalThis.resumeListEditing;
+const datePicker = globalThis.resumeDatePicker;
+const defaultTheme = themePack?.defaultId || "classic";
+const printButton = get("print-resume");
+const filenameControl = get("pdf-filename");
+const copyFilenameButton = get("copy-filename");
+const fileMenu = get("file-menu");
+const backupInput = get("backup-file");
+const photoInput = get("photo-file");
+const moduleForm = get("module-form");
+const moduleKind = get("module-kind");
+const moduleName = get("module-name");
+let active = "personal";
+let storageUnavailable = false;
+let fitPreview = true;
+let noticeTimer;
+let saveTimer;
+let previewFrame;
+let photoTarget;
+let navigationFrame;
+let jumpPosition;
+let editorScrollY = 0;
+let activeTheme = readTheme();
+let pendingTheme = activeTheme;
+
+function element(tag, className, content) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (content) node.textContent = content;
+  return node;
+}
+
+function button(label, className, action) {
+  const node = element("button", "button " + className, label);
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
+}
+
+function emptyDraft() {
+  return {
+    format: draftFormat,
+    version: 1,
+    title: "",
+    language: "zh",
+    inputRevision: "",
+    personal: {},
+    strengths: {},
+    work: [{}],
+    projects: [{}],
+    education: [{}],
+    skills: {},
+    modules: [],
+    layout: []
+  };
+}
+
+const dateFormats = {
+  date: { placeholder: "YYYY-MM-DD", compact: "YYYYMMDD", error: "请输入有效日期，例如 2024-02-29。" },
+  month: { placeholder: "YYYY-MM", compact: "YYYYMM", error: "请输入有效年月，例如 2024-02。" },
+  year: { placeholder: "YYYY", compact: "YYYY", error: "请输入四位年份，例如 2024。" }
+};
+
+function normalizeDate(value, type) {
+  const text = value.normalize("NFKC").replace(/\s+/g, "").replace(/[.\/年月]/g, "-")
+    .replace(/[日号]$/, "").replace(/-$/, "");
+  if (type === "year") return /^\d{4}$/.test(text) && Number(text) > 0 ? text : "";
+  const match = type === "month"
+    ? /^(\d{4})-(\d{1,2})$/.exec(text) || /^(\d{4})(\d{2})$/.exec(text)
+    : /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text) || /^(\d{4})(\d{2})(\d{2})$/.exec(text);
+  if (!match) return "";
+  const [, year, month, day] = match;
+  const y = Number(year);
+  const m = Number(month);
+  if (y < 1 || m < 1 || m > 12) return "";
+  const yearMonth = year + "-" + month.padStart(2, "0");
+  if (type === "month") return yearMonth;
+  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return Number(day) > 0 && Number(day) <= days[m - 1] ? yearMonth + "-" + day.padStart(2, "0") : "";
+}
+
+function cleanValue(value, field) {
+  if (field.type === "checkbox") return value === true;
+  if (typeof value !== "string") return "";
+  if (field.type === "image") return value.length < 2300000 && imagePattern.test(value) ? value : "";
+  if (Object.hasOwn(dateFormats, field.type)) return normalizeDate(value, field.type);
+  if (field.type === "tel") return value.replace(/[^0-9]/g, "").slice(0, field.max);
+  if (field.type === "salary") return /^\d{1,5}(\.\d{1,2})?$/.test(value) ? value : "";
+  if (field.options) return field.options.includes(value) ? value : "";
+  const text = field.type === "textarea" ? value.replace(/\r\n?/g, "\n") : value.replace(/[\r\n]/g, " ");
+  return text.slice(0, field.max || 2000);
+}
+
+function cleanRecord(record, fields) {
+  return Object.fromEntries(fields.map((field) => [field.key, cleanValue(record?.[field.key], field)]));
+}
+
+function cleanSection(value, section) {
+  if (section.item) {
+    return Array.isArray(value) ? value.map((record) => cleanRecord(record, section.fields)) : [{}];
+  }
+  return cleanRecord(value, section.fields);
+}
+
+function moduleId(modules) {
+  const keys = new Set(modules.map((part) => part.id));
+  let index = 0;
+  while (keys.has("module-" + index)) index++;
+  return "module-" + index;
+}
+
+function normalizeLayout(value, keys) {
+  const available = new Set(keys);
+  const configured = new Map();
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (available.has(item?.key)) configured.set(item.key, item.visible !== false);
+    }
+  }
+  for (const key of keys) {
+    if (!configured.has(key)) configured.set(key, true);
+  }
+  const order = ["personal", ...Array.from(configured.keys()).filter((key) => key !== "personal")];
+  return order.map((key) => ({ key, visible: configured.get(key) }));
+}
+
+function normalizeDraft(raw) {
+  if (raw?.format !== draftFormat || raw.version !== 1) throw new Error("Unknown draft format");
+  const normalized = emptyDraft();
+  normalized.title = typeof raw.title === "string" ? raw.title.trim().slice(0, 30) : "";
+  normalized.language = raw.language === "en" ? "en" : "zh";
+  normalized.inputRevision = typeof raw.inputRevision === "string" ? raw.inputRevision : "";
+  for (const key of coreKeys) normalized[key] = cleanSection(raw[key], coreSections[key]);
+  if (Array.isArray(raw.modules)) {
+    for (const part of raw.modules) {
+      if (!part || !Object.hasOwn(optionalSections, part.kind)) continue;
+      const id = /^module-\d{1,8}$/.test(part.id) && !normalized.modules.some((item) => item.id === part.id)
+        ? part.id : moduleId(normalized.modules);
+      normalized.modules.push({
+        id,
+        kind: part.kind,
+        name: part.kind === "custom" && typeof part.name === "string" ? part.name.trim().slice(0, 30) : "",
+        values: cleanSection(part.values, optionalSections[part.kind])
+      });
+    }
+  }
+  normalized.layout = normalizeLayout(raw.layout, [...coreKeys, ...normalized.modules.map((part) => part.id)]);
+  return normalized;
+}
+
+function loadDraft() {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) return normalizeDraft(JSON.parse(saved));
+  } catch {
+    storageUnavailable = true;
+  }
+  return emptyDraft();
+}
+
+let draft = loadDraft();
+
+function setStatus(message, error = false) {
+  const node = get("draft-status");
+  if (node.textContent === message) return;
+  node.textContent = message;
+  node.classList.toggle("error", error);
+}
+
+function saveDraft() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(draft));
+    setStatus("草稿已保存");
+  } catch {
+    setStatus("自动保存失败 · 请备份", true);
+  }
+}
+
+function notify(message) {
+  const node = get("notice");
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { node.hidden = true; }, 4200);
+}
+
+function entries(data = draft) {
+  const fixed = coreKeys.map((key) => ({ key, definition: coreSections[key], values: data[key] }));
+  const extras = data.modules.map((part) => ({
+    key: part.id, definition: optionalSections[part.kind], values: part.values,
+    optional: true, name: part.name
+  }));
+  return [...fixed, ...extras];
+}
+
+function currentLayout(data = draft) {
+  return normalizeLayout(data.layout, entries(data).map((section) => section.key));
+}
+
+function uiLabel(section) {
+  return section.name || section.definition.label;
+}
+
+function hasRecord(record) {
+  return Object.entries(record).some(([key, value]) =>
+    (key === "ongoing" && value === true) || (typeof value === "string" && value.trim()));
+}
+
+function hasSection(section) {
+  return section.definition.item ? section.values.some(hasRecord) : hasRecord(section.values);
+}
+
+function updateIndicators() {
+  for (const section of entries()) {
+    const indicator = get("indicator-" + section.key);
+    indicator?.classList.toggle("filled", hasSection(section));
+  }
+}
+
+function renderNav() {
+  nav.replaceChildren();
+  for (const section of entries()) {
+    const label = uiLabel(section);
+    const node = button("", "rail-button", () => jumpToSection(section.key));
+    node.className = "rail-button";
+    node.id = "nav-" + section.key;
+    node.title = label;
+    node.setAttribute("aria-controls", "editor-" + section.key);
+    const dot = element("span", "rail-indicator");
+    dot.id = "indicator-" + section.key;
+    dot.setAttribute("aria-hidden", "true");
+    node.append(element("span", "rail-label", label), dot);
+    nav.append(node);
+  }
+  highlightSection(active);
+  updateIndicators();
+  scheduleNavigationUpdate();
+}
+
+function highlightSection(key) {
+  const next = get("nav-" + key);
+  if (!next || next.getAttribute("aria-current") === "true") return;
+  get("nav-" + active)?.removeAttribute("aria-current");
+  get("editor-" + active)?.classList.remove("is-current");
+  active = key;
+  next.setAttribute("aria-current", "true");
+  get("editor-" + active)?.classList.add("is-current");
+  const viewport = nav.getBoundingClientRect();
+  const target = next.getBoundingClientRect();
+  if (target.left < viewport.left) nav.scrollLeft += target.left - viewport.left - 4;
+  if (target.right > viewport.right) nav.scrollLeft += target.right - viewport.right + 4;
+  if (target.top < viewport.top) nav.scrollTop += target.top - viewport.top - 4;
+  if (target.bottom > viewport.bottom) nav.scrollTop += target.bottom - viewport.bottom + 4;
+}
+
+function syncNavigation() {
+  navigationFrame = null;
+  if (!editor.getClientRects().length || (jumpPosition !== undefined && Math.abs(window.scrollY - jumpPosition) < 1)) return;
+  jumpPosition = undefined;
+  const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+  let current = editor.firstElementChild;
+  const page = document.scrollingElement;
+  if (page.scrollHeight - page.clientHeight - window.scrollY <= 2) {
+    current = editor.lastElementChild;
+  } else {
+    for (const section of editor.children) {
+      if (section.getBoundingClientRect().top > offset + 24) break;
+      current = section;
+    }
+  }
+  if (current) highlightSection(current.dataset.section);
+}
+
+function scheduleNavigationUpdate() {
+  if (!navigationFrame) navigationFrame = requestAnimationFrame(syncNavigation);
+}
+
+function jumpToSection(key) {
+  const section = get("editor-" + key);
+  if (!section) return;
+  section.scrollIntoView({ block: "start", behavior: "instant" });
+  jumpPosition = window.scrollY;
+  get("editor-heading-" + key).focus({ preventScroll: true });
+  highlightSection(key);
+}
+
+function edited() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDraft, 250);
+  if (!previewFrame) previewFrame = requestAnimationFrame(() => {
+    flushPreview();
+  });
+}
+
+function flushPreview() {
+  if (!previewFrame) return;
+  cancelAnimationFrame(previewFrame);
+  previewFrame = null;
+  updateIndicators();
+  renderResume();
+}
+
+function updateDateControl(control, record) {
+  if (!control) return;
+  const disabled = Boolean(record.ongoing);
+  control.disabled = disabled;
+  const trigger = control.parentElement?.querySelector(".date-trigger");
+  if (trigger) trigger.disabled = disabled;
+  if (disabled) {
+    control.removeAttribute("aria-invalid");
+    const error = control.closest(".field")?.querySelector(".date-error");
+    if (error) error.hidden = true;
+  }
+}
+
+function buildField(field, record, prefix) {
+  const id = prefix + "-" + field.key;
+  const type = field.type || "text";
+  const dateFormat = dateFormats[type];
+  const wrapper = element("div", "field");
+  if (field.wide || type === "textarea" || type === "image") wrapper.classList.add("wide");
+  const label = element("label", "", field.label);
+  label.htmlFor = id;
+  if (type === "image") {
+    const controls = element("div", "photo-edit");
+    if (record[field.key]) {
+      const image = element("img");
+      image.src = record[field.key];
+      image.alt = field.label + "预览";
+      controls.append(image);
+    }
+    const select = button(record[field.key] ? "更换图片" : "选择图片", "", () => {
+      photoTarget = { record, field };
+      photoInput.value = "";
+      photoInput.click();
+    });
+    select.id = id;
+    controls.append(select);
+    if (record[field.key]) controls.append(button("移除图片", "subtle small", () => {
+      record[field.key] = "";
+      wrapper.replaceWith(buildField(field, record, prefix));
+      get(id)?.focus({ preventScroll: true });
+      edited();
+    }));
+    wrapper.append(label, controls);
+    return wrapper;
+  }
+
+  const input = element(field.options ? "select" : type === "textarea" ? "textarea" : "input");
+  input.id = id;
+  if (field.options) {
+    input.add(new Option("请选择", ""));
+    for (const option of field.options) input.add(new Option(option, option));
+  } else if (type === "textarea") {
+    input.rows = 3;
+  } else {
+    input.type = dateFormat || type === "salary" ? "text" : type;
+    if (dateFormat || type === "tel") input.inputMode = "numeric";
+    if (type === "salary") {
+      input.inputMode = "decimal";
+      input.maxLength = 8;
+    }
+    if (dateFormat) {
+      input.placeholder = dateFormat.placeholder;
+      input.autocomplete = "off";
+      input.title = "可输入 " + dateFormat.placeholder
+        + (type === "year" ? "" : " 或 " + dateFormat.compact);
+    }
+  }
+  if (field.max) input.maxLength = field.max;
+  if (field.hint) input.placeholder = field.hint;
+
+  let counter;
+  let dateError;
+  if (type === "checkbox") {
+    input.checked = Boolean(record[field.key]);
+    label.prepend(input);
+    wrapper.classList.add("check");
+    wrapper.append(label);
+  } else {
+    input.value = record[field.key] || "";
+    wrapper.append(label);
+    if (type === "textarea") {
+      counter = element("span", "field-counter", input.value.length + " / " + field.max);
+      counter.id = id + "-counter";
+      input.setAttribute("aria-describedby", counter.id);
+      const editorBox = element("div", "text-editor");
+      const toolbar = element("div", "text-toolbar");
+      if (listEditing) {
+        const unordered = element("button", "button small subtle format-button", "无序列表");
+        const ordered = element("button", "button small subtle format-button", "有序列表");
+        for (const [control, glyph] of [[unordered, "•"], [ordered, "1."]]) {
+          control.type = "button";
+          control.dataset.glyph = glyph;
+          control.title = control.textContent + " · 回车续写";
+          control.setAttribute("aria-label", control.textContent);
+          control.setAttribute("aria-controls", id);
+          toolbar.append(control);
+        }
+        listEditing.bind(input, unordered, ordered);
+      }
+      toolbar.append(counter);
+      editorBox.append(toolbar, input);
+      wrapper.append(editorBox);
+    } else if (dateFormat) {
+      const dateGroup = element("div", "date-input");
+      dateGroup.append(input);
+      if (datePicker) {
+        const trigger = element("button", "button date-trigger");
+        trigger.type = "button";
+        trigger.title = "选择" + field.label;
+        trigger.setAttribute("aria-label", trigger.title);
+        datePicker.bind(input, trigger, type);
+        dateGroup.append(trigger);
+      }
+      dateError = element("p", "date-error", dateFormat.error);
+      dateError.id = id + "-error";
+      dateError.hidden = true;
+      input.setAttribute("aria-describedby", dateError.id);
+      wrapper.append(dateGroup, dateError);
+    } else {
+      wrapper.append(input);
+    }
+    if (field.key === "end") updateDateControl(input, record);
+  }
+
+  input.addEventListener("input", () => {
+    if (type === "checkbox") {
+      record[field.key] = input.checked;
+      updateDateControl(get(prefix + "-end"), record);
+    } else {
+      const value = cleanValue(input.value, field);
+      if (type === "tel" && value !== input.value) input.value = value;
+      record[field.key] = value;
+      if (counter) counter.textContent = input.value.length + " / " + field.max;
+      if (dateError) {
+        input.removeAttribute("aria-invalid");
+        dateError.hidden = true;
+      }
+      if (record === draft.personal && (field.key === "name" || field.key === "targetRole")) refreshPdfFilename();
+    }
+    edited();
+  });
+  if (dateError) {
+    const finishDateEdit = () => {
+      const value = cleanValue(input.value, field);
+      const invalid = Boolean(input.value.trim() && !value);
+      dateError.hidden = !invalid;
+      if (invalid) input.setAttribute("aria-invalid", "true");
+      else {
+        input.removeAttribute("aria-invalid");
+        input.value = value;
+      }
+    };
+    input.addEventListener("blur", finishDateEdit);
+    input.addEventListener("keydown", (event) => {
+      if (!event.isComposing && (event.key === "Enter" || (event.altKey && event.key === "ArrowDown"))) finishDateEdit();
+    }, { capture: true });
+  }
+  if (type === "salary") input.addEventListener("blur", () => {
+    if (input.value && !record[field.key]) notify("请输入数字，例如 12 或 12.5");
+  });
+  return wrapper;
+}
+
+function fieldGrid(section, record, index = 0) {
+  const grid = element("div", "field-grid");
+  for (const field of section.definition.fields) {
+    grid.append(buildField(field, record, section.key + "-" + index));
+  }
+  return grid;
+}
+
+function renderItems(section, content) {
+  const list = element("div", "item-list");
+  const { key, values: items, definition } = section;
+  const itemLabel = definition.item;
+  const firstField = (index) => key + "-" + index + "-" + definition.fields[0].key;
+  const redraw = (focusId) => {
+    renderItems(section, content);
+    get(focusId)?.focus();
+    edited();
+  };
+  const add = button("添加" + itemLabel, "add-button", () => {
+    items.push({});
+    redraw(firstField(items.length - 1));
+  });
+  add.id = "add-item-" + key;
+  if (!items.length) list.append(element("p", "empty-list", "还没有" + itemLabel));
+  items.forEach((record, index) => {
+    const card = element("section", "editor-card");
+    const head = element("div", "item-heading");
+    const title = element("h3", "item-title", itemLabel + " " + (index + 1));
+    const actions = element("div", "item-actions");
+    if (items.length > 1) {
+      for (const [label, offset] of [["上移", -1], ["下移", 1]]) {
+        const next = index + offset;
+        const move = button(label, "small subtle", () => {
+          [items[index], items[next]] = [items[next], items[index]];
+          redraw(firstField(next));
+        });
+        move.disabled = next < 0 || next >= items.length;
+        actions.append(move);
+      }
+    }
+    actions.append(button("删除", "small subtle danger", () => {
+      if (hasRecord(record) && !confirm("删除这条" + itemLabel + "？")) return;
+      items.splice(index, 1);
+      const next = Math.min(index, items.length - 1);
+      redraw(next >= 0 ? firstField(next) : add.id);
+    }));
+    head.append(title, actions);
+    card.append(head, fieldGrid(section, record, index));
+    list.append(card);
+  });
+  content.replaceChildren(list, add);
+}
+
+function buildEditorSection(section) {
+  const panel = element("section", "editor-section");
+  panel.classList.toggle("is-current", active === section.key);
+  panel.id = "editor-" + section.key;
+  panel.dataset.section = section.key;
+  const heading = element("div", "panel-heading");
+  const title = element("h2", "", uiLabel(section));
+  title.id = "editor-heading-" + section.key;
+  title.tabIndex = -1;
+  panel.setAttribute("aria-labelledby", title.id);
+  heading.append(title);
+  if (section.optional) {
+    const remove = button("移除栏目", "small subtle danger", () => {
+      if (hasSection(section) && !confirm("移除这个栏目及其中的内容？")) return;
+      const previous = panel.previousElementSibling;
+      draft.modules.splice(draft.modules.findIndex((part) => part.id === section.key), 1);
+      draft.layout = currentLayout();
+      panel.remove();
+      renderNav();
+      jumpToSection(previous.dataset.section);
+      edited();
+    });
+    heading.append(remove);
+  }
+  const content = element("div", "editor-content");
+  if (section.definition.item) renderItems(section, content);
+  else content.append(fieldGrid(section, section.values));
+  panel.append(heading, content);
+  return panel;
+}
+
+function renderEditor(focusId) {
+  editor.replaceChildren(...entries().map(buildEditorSection));
+  if (focusId) get(focusId)?.focus({ preventScroll: true });
+  scheduleNavigationUpdate();
+}
+
+const labels = {
+  birthday: ["出生日期", "Date of birth"],
+  gender: ["性别", "Gender"],
+  wechat: ["微信", "WeChat"],
+  hometown: ["籍贯", "Hometown"],
+  politics: ["政治面貌", "Political affiliation"],
+  role: ["求职意向", "Target role"],
+  salary: ["期望薪资", "Expected salary"],
+  city: ["期望城市", "Preferred city"],
+  experience: ["参加工作时间", "Working since"],
+  present: ["至今", "Present"]
+};
+
+function localized(pair) {
+  return pair[draft.language === "en" ? 1 : 0];
+}
+
+function formatDate(date) {
+  return date?.replaceAll("-", ".") || "";
+}
+
+function workExperience(start) {
+  if (!start) return "";
+  const [year, month] = start.split("-").map(Number);
+  const today = new Date();
+  const months = (today.getFullYear() - year) * 12 + today.getMonth() + 1 - month;
+  if (months < 0) return localized(labels.experience) + " " + formatDate(start);
+  const years = Math.floor(months / 12);
+  if (!years) return localized(["1年以内工作经验", "Less than 1 year of experience"]);
+  return draft.language === "en" ? years + (years === 1 ? " year of experience" : " years of experience") : years + "年工作经验";
+}
+
+function experienceLabel(data) {
+  if (data.workStart) return workExperience(data.workStart);
+  const years = displayValue(data.experience);
+  if (!/^\d+(\.\d+)?$/.test(years)) return years;
+  if (draft.language === "en") return years + (Number(years) === 1 ? " year of experience" : " years of experience");
+  return years + "年工作经验";
+}
+
+function salaryLabel(min, max) {
+  if (min && max) return (min === max ? min : min + "–" + max) + "K";
+  if (min) return draft.language === "en" ? "From " + min + "K" : min + "K以上";
+  return max ? (draft.language === "en" ? "Up to " + max + "K" : max + "K以内") : "";
+}
+
+function displayValue(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function labeledValue(label, value) {
+  const text = displayValue(value);
+  return text ? localized(label) + "：" + text : "";
+}
+
+function addIdentityLine(parent, values) {
+  const items = values.filter(Boolean);
+  if (!items.length) return;
+  const row = element("p", "identity-line");
+  for (const item of items) row.append(element("span", "", item));
+  parent.append(row);
+}
+
+function renderIdentity(data) {
+  const header = element("header", "resume-header");
+  const identity = element("div", "resume-identity");
+  const name = displayValue(data.name);
+  if (name) identity.append(element("h1", "resume-name", name));
+  addIdentityLine(identity, [experienceLabel(data), displayValue(data.phone), displayValue(data.email)]);
+  addIdentityLine(identity, [
+    labeledValue(labels.role, data.targetRole),
+    labeledValue(labels.salary, salaryLabel(data.salaryMin, data.salaryMax)),
+    labeledValue(labels.city, data.targetCity)
+  ]);
+  const gender = draft.language === "en" && data.gender ? (data.gender === "男" ? "Male" : "Female") : data.gender;
+  addIdentityLine(identity, [
+    labeledValue(labels.gender, gender), labeledValue(labels.birthday, formatDate(data.birthday)),
+    labeledValue(labels.wechat, data.wechat), labeledValue(labels.hometown, data.hometown),
+    labeledValue(labels.politics, data.politics)
+  ]);
+  header.append(identity);
+  if (data.photo) {
+    const image = element("img", "cv-photo");
+    image.alt = localized(["简历头像", "Profile photo"]);
+    image.src = data.photo;
+    header.append(image);
+  }
+  return header;
+}
+
+function appendBody(parent, content, label) {
+  if (!displayValue(content)) return;
+  if (label) parent.append(element("div", "cv-body-label", localized(label) + "："));
+  const lines = content.split("\n");
+  const plain = [];
+  let list;
+  const flushPlain = () => {
+    if (!plain.length) return;
+    const text = plain.join("\n");
+    parent.append(element("p", "cv-body", text || "\u00a0"));
+    plain.length = 0;
+  };
+  for (const line of lines) {
+    const entry = listEditing?.parseLine(line);
+    if (!entry || entry.number > 2147483647) {
+      list = undefined;
+      plain.push(line);
+      continue;
+    }
+    if (!entry.text.trim()) continue;
+    flushPlain();
+    const tag = entry.kind === "ordered" ? "ol" : "ul";
+    if (list?.localName !== tag) {
+      list = element(tag, "cv-list");
+      parent.append(list);
+    }
+    const item = element("li", "", entry.text);
+    if (tag === "ol") item.value = entry.number;
+    list.append(item);
+  }
+  flushPlain();
+}
+
+function appendLink(parent, value) {
+  const text = displayValue(value);
+  if (!text) return;
+  const row = element("p", "cv-body");
+  try {
+    const url = new URL(text);
+    if (!["https:", "http:"].includes(url.protocol)) throw new Error("Invalid link");
+    const link = element("a", "", text);
+    link.href = url.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    row.append(link);
+  } catch {
+    row.textContent = text;
+  }
+  parent.append(row);
+}
+
+function renderItem(record, definition) {
+  const item = element("div", "cv-entry");
+  const start = formatDate(record.start);
+  const end = record.ongoing ? localized(labels.present) : formatDate(record.end);
+  const period = [start, end].filter(Boolean).join(" - ");
+  const title = displayValue(record.title);
+  const details = [record.role, record.major, record.issuer].map(displayValue).filter(Boolean);
+  if (title || details.length || period) {
+    const head = element("div", "cv-entry-head");
+    const name = element("div", "entry-identity");
+    if (title) name.append(element("strong", "", title));
+    for (const detail of details) name.append(element("span", "", detail));
+    head.append(name);
+    if (period) head.append(element("span", "period", period));
+    item.append(head);
+  }
+  if (record.image) {
+    const image = element("img", "cv-image");
+    image.alt = title || localized(["作品图片", "Portfolio image"]);
+    image.src = record.image;
+    item.append(image);
+  }
+  appendLink(item, record.url);
+  appendBody(item, record.description, definition.description);
+  appendBody(item, record.result, definition.result);
+  return item;
+}
+
+function visibleSections(data, filled = entries(data).filter(hasSection)) {
+  const byKey = new Map(filled.map((section) => [section.key, section]));
+  return currentLayout(data).filter((item) => item.visible).map((item) => byKey.get(item.key)).filter(Boolean);
+}
+
+function renderResumeInto(target, sections, theme) {
+  target.dataset.theme = theme;
+  target.lang = draft.language === "en" ? "en" : "zh-CN";
+  target.replaceChildren();
+  for (const section of sections) {
+    const { key, definition, values } = section;
+    if (key === "personal") {
+      target.append(renderIdentity(values));
+      continue;
+    }
+    const block = element("section", "cv-section");
+    const heading = section.name || localized([definition.label, definition.en]);
+    block.append(element("h2", "cv-section-title", heading));
+    if (definition.item) {
+      for (const item of values.filter(hasRecord)) block.append(renderItem(item, definition));
+    } else {
+      appendBody(block, values.description);
+    }
+    target.append(block);
+  }
+}
+
+function renderResume() {
+  const filled = entries().filter(hasSection);
+  const sections = visibleSections(draft, filled);
+  const empty = get("empty-preview");
+  empty.hidden = sections.length > 0;
+  empty.textContent = filled.length ? "当前填写的栏目均已隐藏" : "填写内容后，简历会在这里生成";
+  printButton.disabled = sections.length === 0;
+  refreshPdfFilename();
+  renderResumeInto(resume, sections, activeTheme);
+  if (themeDialog.open) renderThemePreview();
+}
+
+function fitPaper(frame, paper) {
+  const padding = getComputedStyle(frame);
+  const contentWidth = frame.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+  const paperWidth = 210 * (96 / 25.4);
+  if (contentWidth > 1) paper.style.zoom = String(Math.min(1, (contentWidth - 1) / paperWidth));
+}
+
+function resizePreview() {
+  if (fitPreview) fitPaper(stage, sheet);
+  else sheet.style.zoom = "1";
+}
+
+function safeFilename() {
+  return draftFilename(draft);
+}
+
+function cleanFilename(value) {
+  return value.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "");
+}
+
+function draftFilename(data) {
+  const name = data.title.trim() || (data.personal.name?.trim() ? data.personal.name.trim() + "-简历" : "简历");
+  return cleanFilename(name) || "简历";
+}
+
+function pdfFilenameParts() {
+  return [draft.personal.name, draft.personal.targetRole].map((value) => cleanFilename(displayValue(value)));
+}
+
+function pdfFilename(parts = pdfFilenameParts()) {
+  if (!parts.every(Boolean)) return "";
+  return cleanFilename(parts.join("-").slice(0, 244).replace(/[\uD800-\uDBFF]$/, ""));
+}
+
+function refreshPdfFilename() {
+  const parts = pdfFilenameParts();
+  const filename = pdfFilename(parts);
+  const display = filename || (parts[0] || "姓名") + "-" + (parts[1] || "岗位");
+  if (filenameControl.value !== display) filenameControl.value = display;
+  filenameControl.title = filename || "填写姓名和期望职位后即可复制";
+  filenameControl.toggleAttribute("data-incomplete", !filename);
+  copyFilenameButton.disabled = !filename;
+}
+
+async function copyPdfFilename() {
+  const filename = pdfFilename();
+  if (!filename) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(filename);
+      notify("已复制文件名");
+      return;
+    }
+  } catch {
+    // Local browser clipboard policies can require selection before copying.
+  }
+  const focused = document.activeElement;
+  filenameControl.focus({ preventScroll: true });
+  filenameControl.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  if (copied) {
+    focused?.focus({ preventScroll: true });
+    notify("已复制文件名");
+  } else {
+    notify("已选中文件名，按 Ctrl+C 复制");
+  }
+}
+
+function downloadDraft(data, filename) {
+  const backup = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(backup);
+  const link = element("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function replaceDraft(next) {
+  next.inputRevision = draft.inputRevision || next.inputRevision;
+  draft = next;
+  active = "personal";
+  renderNav();
+  renderEditor();
+  renderResume();
+  jumpPosition = undefined;
+  window.scrollTo(0, 0);
+  saveDraft();
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validatePatchRecord(value, definition) {
+  const fieldKeys = new Set(definition.fields.map((field) => field.key));
+  if (!isRecord(value) || Object.keys(value).some((key) => !fieldKeys.has(key))) {
+    throw new Error("Unknown input field");
+  }
+  for (const field of definition.fields) {
+    if (!Object.hasOwn(value, field.key)) continue;
+    const expected = field.type === "checkbox" ? "boolean" : "string";
+    if (typeof value[field.key] !== expected) throw new Error("Invalid input field type");
+  }
+}
+
+function mergeApprovedInput(input) {
+  const { revision, patch } = input;
+  if (typeof revision !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(revision) || !isRecord(patch)) {
+    throw new Error("Invalid input");
+  }
+  const next = { ...draft, inputRevision: revision };
+  for (const [key, value] of Object.entries(patch)) {
+    if (Object.hasOwn(coreSections, key)) {
+      const definition = coreSections[key];
+      if (definition.item) {
+        if (!Array.isArray(value)) throw new Error("Expected an item list");
+        for (const row of value) validatePatchRecord(row, definition);
+        next[key] = value;
+      } else {
+        validatePatchRecord(value, definition);
+        next[key] = { ...next[key], ...value };
+      }
+    } else if (key === "title" && typeof value === "string") {
+      next.title = value;
+    } else if (key === "language" && ["zh", "en"].includes(value)) {
+      next.language = value;
+    } else if (["modules", "layout"].includes(key) && Array.isArray(value)) {
+      next[key] = value;
+    } else {
+      throw new Error("Unknown input section");
+    }
+  }
+  return normalizeDraft(next);
+}
+
+function applyApprovedInput(input) {
+  if (!input || input.revision === draft.inputRevision) return;
+  const next = mergeApprovedInput(input);
+  const focused = editor.contains(document.activeElement) ? document.activeElement.id : "";
+  draft = next;
+  if (!entries().some((section) => section.key === active)) active = "personal";
+  renderNav();
+  renderEditor(focused);
+  if (get("layout-dialog").open) renderLayoutEditor();
+  renderResume();
+  saveDraft();
+  notify("已填入确认稿");
+}
+
+function watchApprovedInput() {
+  if (location.protocol !== "file:") return;
+  let loading = false;
+  let rejectedRevision = Symbol("no rejected revision");
+  let sequence = 0;
+
+  function read() {
+    if (loading || document.hidden) return;
+    loading = true;
+    const source = new URL(inputFilename, location.href);
+    source.searchParams.set("read", Date.now() + "-" + sequence++);
+    const script = element("script");
+    script.src = source.href;
+    script.addEventListener("error", () => {
+      script.remove();
+      loading = false;
+    });
+    script.addEventListener("load", () => {
+      const input = globalThis.resumeWorkbenchInput;
+      delete globalThis.resumeWorkbenchInput;
+      script.remove();
+      loading = false;
+      if (input?.revision === rejectedRevision) return;
+      try {
+        applyApprovedInput(input);
+      } catch {
+        rejectedRevision = input?.revision;
+        notify("填入接口的格式有误");
+      }
+    });
+    document.head.append(script);
+  }
+
+  read();
+  addEventListener("focus", read);
+  document.addEventListener("visibilitychange", read);
+  setInterval(read, 2500);
+}
+
+function loadSample() {
+  const sample = emptyDraft();
+  sample.personal = {
+    name: "林亦舟", targetRole: "产品技术支持工程师", targetCity: "杭州",
+    email: "lin@example.com", workStart: "2022-07"
+  };
+  sample.strengths = {
+    description: "有智能设备接入、故障排查和客户技术沟通经验，能把现场问题整理为研发可复现的场景。\n\n熟悉从日志、设备状态和网络环境入手定位问题，并将常见故障写入知识库。"
+  };
+  sample.work = [{
+    title: "示例科技有限公司", role: "技术支持工程师", start: "2022-07", ongoing: true,
+    description: "处理摄像机配网、消息告警及云端回放问题，跟进疑难工单。\n结合网关日志与抓包数据定位设备掉线原因，并向研发反馈复现步骤。",
+    result: "整理设备离线排查清单，供一线支持复用。"
+  }];
+  sample.projects = [{
+    title: "门店视频设备接入", role: "技术支持", start: "2024-07", end: "2024-12",
+    description: "协助门店完成设备接入、权限分配与回放验收。", result: "记录典型配置问题，补充验收清单。"
+  }];
+  sample.education = [{ title: "示例大学", role: "本科", major: "电子信息工程", start: "2018", end: "2022" }];
+  sample.skills = { description: "设备接入与运维：TCP/IP、Wi-Fi 配网、日志和抓包分析\n客户支持：工单跟进、复现报告、知识库维护" };
+  return sample;
+}
+
+function readTheme() {
+  try {
+    const saved = localStorage.getItem(themeStorageKey);
+    if (themePack?.themes.some(({ id }) => id === saved)) return saved;
+  } catch {
+    return defaultTheme;
+  }
+  return defaultTheme;
+}
+
+function renderThemePreview() {
+  const sections = visibleSections(draft);
+  get("theme-preview-label").textContent = sections.length ? "当前草稿" : "示例简历";
+  renderResumeInto(themeDocument, sections.length ? sections : visibleSections(loadSample()), pendingTheme);
+  themeApply.disabled = pendingTheme === activeTheme;
+  fitPaper(themeStage, themeSheet);
+}
+
+function buildThemeChoices() {
+  for (const theme of themePack.themes) {
+    const option = element("label", "theme-choice");
+    const input = element("input");
+    input.type = "radio";
+    input.name = "resume-theme";
+    input.value = theme.id;
+    input.setAttribute("aria-label", theme.name);
+    input.addEventListener("change", () => {
+      pendingTheme = input.value;
+      themeStage.scrollTop = 0;
+      renderThemePreview();
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        themeDocument.animate([{ opacity: .72 }, { opacity: 1 }], { duration: 140 });
+      }
+    });
+    const swatch = element("span", "theme-swatch");
+    swatch.setAttribute("aria-hidden", "true");
+    swatch.style.backgroundColor = theme.swatch;
+    option.append(input, swatch, element("strong", "", theme.name), element("small", "", theme.description));
+    themeChoices.append(option);
+  }
+}
+
+if (themePack) {
+  const styles = element("style");
+  styles.textContent = themePack.renderStyle();
+  document.head.append(styles);
+  buildThemeChoices();
+  get("theme-open").addEventListener("click", () => {
+    fileMenu.open = false;
+    pendingTheme = activeTheme;
+    for (const option of themeChoices.querySelectorAll("input")) option.checked = option.value === pendingTheme;
+    themeStage.scrollTop = 0;
+    themeDialog.showModal();
+    renderThemePreview();
+  });
+  themeApply.addEventListener("click", () => {
+    activeTheme = pendingTheme;
+    let stored = true;
+    try {
+      localStorage.setItem(themeStorageKey, activeTheme);
+    } catch {
+      stored = false;
+    }
+    renderResume();
+    themeDialog.close();
+    notify(stored ? "已应用主题" : "本次主题已应用，保存设置失败");
+  });
+  new ResizeObserver(() => fitPaper(themeStage, themeSheet)).observe(themeStage);
+} else {
+  get("theme-open").hidden = true;
+}
+
+function updateCustomControl() {
+  const custom = moduleKind.value === "custom";
+  get("custom-label").hidden = !custom;
+  moduleName.required = custom;
+}
+
+for (const [key, definition] of Object.entries(optionalSections)) {
+  moduleKind.add(new Option(definition.label, key));
+}
+
+get("module-open").addEventListener("click", () => {
+  moduleForm.reset();
+  for (const option of moduleKind.options) {
+    option.disabled = option.value !== "custom" && draft.modules.some((part) => part.kind === option.value);
+  }
+  const available = Array.from(moduleKind.options).find((option) => !option.disabled);
+  moduleKind.value = available.value;
+  updateCustomControl();
+  get("module-dialog").showModal();
+});
+moduleKind.addEventListener("change", updateCustomControl);
+moduleForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const kind = moduleKind.value;
+  const definition = optionalSections[kind];
+  const name = kind === "custom" ? moduleName.value.trim() : "";
+  if (kind === "custom" && !name) {
+    moduleName.focus();
+    return;
+  }
+  const id = moduleId(draft.modules);
+  draft.modules.push({ id, kind, name, values: definition.item ? [{}] : {} });
+  draft.layout = currentLayout();
+  get("module-dialog").close();
+  const section = entries().find((entry) => entry.key === id);
+  editor.append(buildEditorSection(section));
+  renderNav();
+  jumpToSection(id);
+  get(id + "-0-" + definition.fields[0].key).focus({ preventScroll: true });
+  edited();
+});
+
+function renderLayoutEditor(focusId) {
+  const list = get("layout-list");
+  const layout = currentLayout();
+  const sections = new Map(entries().map((section) => [section.key, section]));
+  list.replaceChildren();
+  layout.forEach((part, index) => {
+    const row = element("div", "layout-row");
+    const label = element("label", "", uiLabel(sections.get(part.key)));
+    const check = element("input");
+    check.type = "checkbox";
+    check.checked = part.visible;
+    check.addEventListener("change", () => {
+      part.visible = check.checked;
+      draft.layout = layout;
+      edited();
+    });
+    label.prepend(check);
+    row.append(label);
+    if (part.key !== "personal") {
+      const controls = element("div", "item-actions");
+      for (const [label, offset] of [["上移", -1], ["下移", 1]]) {
+        const position = index + offset;
+        const move = button(label, "small subtle", () => {
+          [layout[position], layout[index]] = [layout[index], layout[position]];
+          draft.layout = layout;
+          renderLayoutEditor(move.id);
+          edited();
+        });
+        move.id = "layout-" + part.key + (offset < 0 ? "-up" : "-down");
+        move.setAttribute("aria-label", label + uiLabel(sections.get(part.key)));
+        move.disabled = position < 1 || position >= layout.length;
+        controls.append(move);
+      }
+      row.append(controls);
+    }
+    list.append(row);
+  });
+  if (focusId) get(focusId)?.focus();
+}
+
+get("layout-open").addEventListener("click", () => {
+  renderLayoutEditor();
+  get("layout-dialog").showModal();
+});
+
+get("settings-open").addEventListener("click", () => {
+  fileMenu.open = false;
+  get("file-name").value = draft.title;
+  get("resume-language").value = draft.language;
+  get("settings-dialog").showModal();
+});
+get("settings-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  draft.title = get("file-name").value.trim();
+  draft.language = get("resume-language").value;
+  get("settings-dialog").close();
+  renderResume();
+  saveDraft();
+});
+for (const close of document.querySelectorAll("[data-close]")) {
+  close.addEventListener("click", () => close.closest("dialog").close());
+}
+
+get("backup-save").addEventListener("click", () => {
+  fileMenu.open = false;
+  downloadDraft(draft, safeFilename() + "-草稿.json");
+});
+get("backup-open").addEventListener("click", () => {
+  fileMenu.open = false;
+  backupInput.value = "";
+  backupInput.click();
+});
+backupInput.addEventListener("change", async () => {
+  const file = backupInput.files[0];
+  if (!file) return;
+  try {
+    const incoming = normalizeDraft(JSON.parse(await file.text()));
+    if (entries().some(hasSection) && !confirm("用备份替换当前草稿？")) return;
+    replaceDraft(incoming);
+    notify("已恢复草稿");
+  } catch {
+    notify("无法读取草稿。请选择由简历工作台导出的 JSON 文件。");
+  }
+});
+
+const pdfDialog = get("pdf-dialog");
+const pdfFile = get("pdf-file");
+const pdfStatus = get("pdf-status");
+const pdfApply = get("pdf-apply");
+const pdfSave = get("pdf-save-json");
+let pdfRead;
+let pdfCandidate;
+const pdfAssets = new Map();
+
+function loadPdfScript(path, globalName) {
+  if (globalThis[globalName]) return Promise.resolve();
+  if (!pdfAssets.has(path)) {
+    const script = element("script");
+    script.src = path;
+    const load = new Promise((resolve, reject) => {
+      script.addEventListener("load", () => {
+        if (globalThis[globalName]) resolve();
+        else reject(new Error("PDF 模块没有完成加载。"));
+      }, { once: true });
+      script.addEventListener("error", () => {
+        reject(new Error("PDF 导入文件未找到。请从完整的简历工作台文件夹打开。"));
+      }, { once: true });
+    }).catch((error) => {
+      script.remove();
+      pdfAssets.delete(path);
+      throw error;
+    });
+    pdfAssets.set(path, load);
+    document.head.append(script);
+  }
+  return pdfAssets.get(path);
+}
+
+async function pdfTextRows(page) {
+  const viewport = page.getViewport({ scale: 1 });
+  const layer = await page.getTextContent();
+  const tokens = [];
+  for (const item of layer.items) {
+    if (!item.str?.trim()) continue;
+    const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+    const height = item.height || Math.hypot(item.transform[2], item.transform[3]);
+    tokens.push({ text: item.str, x, y, height, right: x + item.width });
+  }
+  tokens.sort((a, b) => a.y - b.y || a.x - b.x);
+  const visualLines = [];
+  for (const token of tokens) {
+    let line = visualLines.at(-1);
+    if (!line || token.y - line.y > Math.max(2, Math.min(3.5, line.height * .28))) {
+      line = { y: token.y, height: token.height, tokens: [] };
+      visualLines.push(line);
+    }
+    line.height = Math.max(line.height, token.height);
+    line.tokens.push(token);
+  }
+  return visualLines.map((line) => {
+    line.tokens.sort((a, b) => a.x - b.x);
+    const parts = [];
+    let part = "";
+    let right;
+    for (const token of line.tokens) {
+      const gap = right === undefined ? 0 : token.x - right;
+      if (part && gap > Math.max(9, line.height * .84)) {
+        parts.push(part.trim());
+        part = "";
+      }
+      if (gap > 1 && /[\w]$/.test(part) && /^[\w]/.test(token.text)) part += " ";
+      part += token.text;
+      right = Math.max(token.right, right ?? token.right);
+    }
+    if (part.trim()) parts.push(part.trim());
+    return {
+      text: parts.join(" "),
+      parts,
+      x: line.tokens[0].x / viewport.width,
+      right: right / viewport.width,
+      y: line.y / viewport.height,
+      height: line.height / viewport.height
+    };
+  });
+}
+
+async function pdfAvatar(page) {
+  const { OPS, Util } = globalThis.pdfjsLib;
+  const viewport = page.getViewport({ scale: 1 });
+  const operators = await page.getOperatorList();
+  const stack = [];
+  let matrix = [1, 0, 0, 1, 0, 0];
+  let best;
+  for (let i = 0; i < operators.fnArray.length; i++) {
+    const op = operators.fnArray[i];
+    if (op === OPS.save) stack.push(matrix);
+    if (op === OPS.restore && stack.length) matrix = stack.pop();
+    if (op === OPS.transform) matrix = Util.transform(matrix, operators.argsArray[i]);
+    if (op !== OPS.paintImageXObject && op !== OPS.paintInlineImageXObject) continue;
+    const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map((point) => {
+      Util.applyTransform(point, matrix);
+      return viewport.convertToViewportPoint(...point);
+    });
+    const left = Math.min(...corners.map(([x]) => x));
+    const top = Math.min(...corners.map(([, y]) => y));
+    const width = Math.max(...corners.map(([x]) => x)) - left;
+    const height = Math.max(...corners.map(([, y]) => y)) - top;
+    if (left < viewport.width * .64 || top < 0 || top > viewport.height * .17 ||
+        width < 33 || height < 39 || width > viewport.width * .23 || height > viewport.height * .20 ||
+        width / height < .60 || width / height > 1.20) continue;
+    if (!best || width * height > best.width * best.height) best = { left, top, width, height };
+  }
+  if (!best) return "";
+  const scale = 2.5;
+  const canvas = element("canvas");
+  canvas.width = Math.round(best.width * scale);
+  canvas.height = Math.round(best.height * scale);
+  await page.render({
+    canvas, viewport: page.getViewport({ scale }),
+    transform: [1, 0, 0, 1, -best.left * scale, -best.top * scale],
+    background: "#fff"
+  }).promise;
+  return canvas.toDataURL("image/jpeg", .9);
+}
+
+function reviewPdfText(data) {
+  const lines = [];
+  for (const key of coreKeys) {
+    const definition = coreSections[key];
+    const records = definition.item ? data[key] : [data[key]];
+    const present = records.filter(hasRecord);
+    if (!present.length) continue;
+    lines.push("【" + definition.label + "】");
+    for (const record of present) {
+      for (const field of definition.fields) {
+        if (field.type !== "image" && record[field.key]) {
+          lines.push(field.type === "checkbox" ? field.label : field.label + "： " + record[field.key]);
+        }
+      }
+      lines.push("");
+    }
+  }
+  return lines.join("\n").trim();
+}
+
+function addPdfRemainder(data, unmatched) {
+  let tail = unmatched.join("\n").trim();
+  let part = 1;
+  while (tail) {
+    const id = moduleId(data.modules);
+    const newline = tail.lastIndexOf("\n", 3000);
+    const limit = tail.length > 3000 && newline > 1600 ? newline : Math.min(tail.length, 3000);
+    data.modules.push({
+      id, kind: "custom", name: "待整理原文" + (part === 1 ? "" : " " + part),
+      values: { description: tail.slice(0, limit).trimEnd() }
+    });
+    data.layout.push({ key: id, visible: false });
+    tail = tail.slice(limit).trimStart();
+    part++;
+  }
+}
+
+function setPdfStatus(text, error = false) {
+  pdfStatus.textContent = text;
+  pdfStatus.classList.toggle("error", error);
+}
+
+function clearPdfReview() {
+  pdfCandidate = undefined;
+  pdfApply.disabled = true;
+  pdfSave.disabled = true;
+  get("pdf-review").hidden = true;
+  get("pdf-photo-preview").removeAttribute("src");
+  get("pdf-personal-only").checked = false;
+  get("pdf-recognized").open = false;
+  get("pdf-unmatched").open = false;
+  get("pdf-recognized-text").textContent = "";
+  get("pdf-unmatched-text").textContent = "";
+}
+
+function showPdfCandidate(data, unmatched, warnings, pages) {
+  pdfCandidate = data;
+  const counts = ["work", "projects", "education"].map((key) => {
+    const count = data[key].filter(hasRecord).length;
+    return count ? count + " 条" + coreSections[key].label : "";
+  }).filter(Boolean);
+  const summary = ["已读取 " + pages + " 页", ...counts].join("，") + "。";
+  setPdfStatus([summary, ...warnings, unmatched.length ? "待整理原文已放入默认隐藏的栏目。" : ""].filter(Boolean).join(" "));
+  get("pdf-recognized-text").textContent = reviewPdfText(data) || "原文已保存在待整理栏目。";
+  get("pdf-unmatched-text").textContent = unmatched.join("\n");
+  get("pdf-unmatched").hidden = !unmatched.length;
+  get("pdf-avatar").hidden = !data.personal.photo;
+  if (data.personal.photo) get("pdf-photo-preview").src = data.personal.photo;
+  get("pdf-photo-include").checked = Boolean(data.personal.photo);
+  get("pdf-review").hidden = false;
+  pdfApply.disabled = false;
+  pdfSave.disabled = false;
+}
+
+async function releasePdfRead(read) {
+  if (!read?.task) return;
+  const task = read.task;
+  read.task = null;
+  await task.destroy().catch(() => {});
+}
+
+async function readPdfFile(file) {
+  void releasePdfRead(pdfRead);
+  clearPdfReview();
+  const read = { task: null };
+  pdfRead = read;
+  setPdfStatus("正在本机读取 PDF…");
+  try {
+    await Promise.all([
+      loadPdfScript("pdf-runtime/pdf-runtime.js", "resumePdfRuntime"),
+      loadPdfScript("简历PDF解析.js", "resumePdfParser")
+    ]);
+    const bytes = await file.arrayBuffer();
+    if (pdfRead !== read) return;
+    read.task = globalThis.resumePdfRuntime.open(bytes);
+    const pdf = await read.task.promise;
+    const pages = [];
+    for (let number = 1; number <= pdf.numPages; number++) {
+      if (pdfRead !== read) return;
+      setPdfStatus("正在读取第 " + number + " / " + pdf.numPages + " 页…");
+      pages.push(await pdfTextRows(await pdf.getPage(number)));
+    }
+    if (!pages.some((page) => page.length)) {
+      throw new Error("此 PDF 没有可复制的文字。请先用 OCR 识别扫描件，再导入。");
+    }
+    const result = globalThis.resumePdfParser.parse(pages, file.name);
+    const data = normalizeDraft(result.draft);
+    if (hasRecord(data.personal)) {
+      data.personal.photo = await pdfAvatar(await pdf.getPage(1)).catch(() => "");
+    }
+    if (pdfRead !== read) return;
+    addPdfRemainder(data, result.unmatched);
+    showPdfCandidate(data, result.unmatched, result.warnings, pdf.numPages);
+  } catch (error) {
+    if (pdfRead !== read) return;
+    const message = error.name === "PasswordException" ? "此 PDF 需要密码。请使用已解除密码的副本。"
+      : error.name === "Error" && /[\u3400-\u9fff]/.test(error.message) ? error.message
+      : "无法读取此 PDF。请确认文件能正常打开后重试。";
+    setPdfStatus(message, true);
+  } finally {
+    await releasePdfRead(read);
+    if (pdfRead === read) pdfRead = undefined;
+  }
+}
+
+function confirmedPdfDraft() {
+  const photo = get("pdf-photo-include").checked ? pdfCandidate.personal.photo : "";
+  return { ...pdfCandidate, personal: { ...pdfCandidate.personal, photo } };
+}
+
+get("pdf-import-open").addEventListener("click", () => {
+  fileMenu.open = false;
+  pdfDialog.showModal();
+});
+pdfDialog.addEventListener("close", () => {
+  const read = pdfRead;
+  pdfRead = undefined;
+  void releasePdfRead(read);
+  pdfFile.value = "";
+  clearPdfReview();
+  setPdfStatus("读取后可以先核对内容，再填入工作台或下载 JSON。");
+});
+pdfFile.addEventListener("change", () => {
+  const file = pdfFile.files[0];
+  if (file) void readPdfFile(file);
+});
+pdfSave.addEventListener("click", () => {
+  if (!pdfCandidate) return;
+  const data = confirmedPdfDraft();
+  downloadDraft(data, draftFilename(data) + ".json");
+});
+pdfApply.addEventListener("click", () => {
+  if (!pdfCandidate) return;
+  const data = confirmedPdfDraft();
+  if (get("pdf-personal-only").checked) {
+    const reusable = ["name", "birthday", "email", "phone", "workStart", "experience", "gender", "wechat", "hometown", "politics", "photo"];
+    const values = Object.fromEntries(reusable.filter((key) => data.personal[key] && !displayValue(draft.personal[key]))
+      .map((key) => [key, data.personal[key]]));
+    if (!Object.keys(values).length) {
+      setPdfStatus("这份 PDF 没有可以补齐的空白个人资料。");
+      return;
+    }
+    replaceDraft({ ...draft, personal: { ...draft.personal, ...values } });
+    pdfDialog.close();
+    notify("已补齐空白的个人资料");
+    return;
+  }
+  if (entries().some(hasSection) && !confirm("用这份 PDF 的识别结果替换当前草稿？如需保留，请先备份当前草稿。")) return;
+  replaceDraft(data);
+  pdfDialog.close();
+  notify("已从 PDF 导入草稿");
+});
+get("sample-open").addEventListener("click", () => {
+  fileMenu.open = false;
+  if (entries().some(hasSection) && !confirm("示例会替换当前填写的内容，继续载入？")) return;
+  replaceDraft(loadSample());
+  notify("已载入示例");
+});
+get("draft-clear").addEventListener("click", () => {
+  fileMenu.open = false;
+  if (!confirm("清空当前草稿？")) return;
+  replaceDraft(emptyDraft());
+  notify("已清空草稿");
+});
+
+function prepareImage(file, maxSize) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 15 * 1024 * 1024) {
+    return Promise.reject(new Error("Unsupported image"));
+  }
+  return createImageBitmap(file).then((bitmap) => {
+    const ratio = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
+    const canvas = element("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    const context = canvas.getContext("2d", { alpha: false });
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", .87);
+  });
+}
+
+photoInput.addEventListener("change", async () => {
+  const file = photoInput.files[0];
+  const target = photoTarget;
+  if (!file || !target) return;
+  try {
+    const data = await prepareImage(file, target.field.key === "photo" ? 520 : 1100);
+    if (photoTarget !== target) return;
+    const owner = entries().find(({ values }) => Array.isArray(values)
+      ? values.includes(target.record) : values === target.record);
+    if (!owner) return;
+    const index = Array.isArray(owner.values) ? owner.values.indexOf(target.record) : 0;
+    const prefix = owner.key + "-" + index;
+    const id = prefix + "-" + target.field.key;
+    const previous = get(id).closest(".field");
+    const focused = previous.contains(document.activeElement);
+    target.record[target.field.key] = data;
+    previous.replaceWith(buildField(target.field, target.record, prefix));
+    if (focused) get(id).focus({ preventScroll: true });
+    edited();
+  } catch {
+    notify("无法读取图片。请选择 15 MB 以内的 JPG、PNG 或 WebP 图片。");
+  }
+});
+
+get("mobile-view").addEventListener("click", () => {
+  if (!workspace.classList.contains("show-preview")) editorScrollY = window.scrollY;
+  const visible = workspace.classList.toggle("show-preview");
+  const control = get("mobile-view");
+  control.textContent = visible ? "返回填写" : "预览";
+  control.setAttribute("aria-pressed", String(visible));
+  jumpPosition = undefined;
+  window.scrollTo(0, visible ? 0 : editorScrollY);
+  scheduleNavigationUpdate();
+  resizePreview();
+});
+get("preview-scale").addEventListener("click", () => {
+  fitPreview = !fitPreview;
+  const control = get("preview-scale");
+  control.textContent = fitPreview ? "原始大小" : "适应宽度";
+  control.setAttribute("aria-pressed", String(!fitPreview));
+  resizePreview();
+});
+
+printButton.addEventListener("click", () => {
+  if (saveTimer) saveDraft();
+  flushPreview();
+  const title = document.title;
+  document.title = (draft.title.trim() ? "" : pdfFilename()) || safeFilename();
+  addEventListener("afterprint", () => { document.title = title; }, { once: true });
+  window.print();
+});
+copyFilenameButton.addEventListener("click", copyPdfFilename);
+
+addEventListener("beforeprint", flushPreview);
+addEventListener("pagehide", () => {
+  if (saveTimer) saveDraft();
+});
+addEventListener("scroll", scheduleNavigationUpdate, { passive: true });
+addEventListener("resize", scheduleNavigationUpdate);
+const scrollLayoutObserver = new ResizeObserver(() => {
+  const root = document.documentElement;
+  root.style.setProperty("--topbar-height", topbar.offsetHeight + "px");
+  root.style.setProperty("--rail-height", rail.offsetHeight + "px");
+  scheduleNavigationUpdate();
+});
+for (const area of [topbar, rail, editor]) scrollLayoutObserver.observe(area);
+new ResizeObserver(resizePreview).observe(stage);
+renderNav();
+renderEditor();
+renderResume();
+setStatus(storageUnavailable ? "草稿读取失败" : "草稿保存在本机", storageUnavailable);
+watchApprovedInput();
+</script>
+</body>
+</html>
